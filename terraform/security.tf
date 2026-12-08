@@ -22,8 +22,8 @@ locals {
   # by default for every enabled detector and is not configurable. So the detector
   # below is already analysing KMS and IAM activity without a line here.
   #
-  # Rates verified against the Pricing API for eu-central-1 on 2026-09-23. All
-  # usage-priced; the detector itself has no standing charge.
+  # Rates are the Pricing API's for eu-central-1. All usage-priced; the detector
+  # itself has no standing charge.
   # ---------------------------------------------------------------------------
   guardduty_features = {
     # Asked for by name in action plan item 1.C. VERIFIED SUPPORTED FOR THIS
@@ -101,9 +101,9 @@ resource "aws_guardduty_detector_feature" "enabled" {
   name        = each.key
   status      = "ENABLED"
 
-  # AWS adds sub-features on its own (RDS_LOGIN_EVENTS came back from the first
-  # apply with RDS_DATA_RISK enabled). Without this every plan would try to strip
-  # them; AWS's defaults for sub-features are kept, the features themselves are ours.
+  # AWS adds sub-features on its own (RDS_LOGIN_EVENTS comes with RDS_DATA_RISK
+  # enabled). Without this every plan would try to strip them; AWS's defaults for
+  # sub-features are kept, the features themselves are ours.
   lifecycle {
     ignore_changes = [additional_configuration]
   }
@@ -235,8 +235,8 @@ data "aws_kms_alias" "pii_key" {
 # These are write management events, so a rule in the normal ENABLED state sees
 # them. The trail logs all management events, which is what EventBridge needs.
 # The key is matched on `detail.resources[].ARN`, the CloudTrail record's own
-# resource list, which names the key ARN for KMS calls (checked on a stage Decrypt
-# record, 2026-11-27). NOT the top-level `resources` of the EventBridge event: for
+# resource list, which names the key ARN for KMS calls (as a stage Decrypt record
+# shows). NOT the top-level `resources` of the EventBridge event: for
 # events delivered via CloudTrail that list is empty, so a pattern on it would never
 # match and the rule would stay silent. Count 0 while no environment is listed: an
 # empty list is not a valid pattern.
@@ -346,7 +346,7 @@ resource "aws_ssm_parameter" "security_alert_email" {
   name  = each.value
   type  = "SecureString"             # default alias/aws/ssm key
   value = jsonencode({ email = "" }) # placeholder: the owner fills in the email field
-  # Unchanged text, so the existing stage parameter is not rewritten (a new description is a new version).
+  # A new description is a new parameter version, so editing this text rewrites the parameter.
   description = "Address for GuardDuty finding alerts. Set by hand; Terraform only creates it."
 
   # The owner sets the real address by hand, so a later apply must not reset it to
@@ -360,9 +360,8 @@ resource "aws_ssm_parameter" "security_alert_email" {
   }
 }
 
-# Until 2026-11-25 the stack had one parameter, named after an `environment` variable,
-# so production's could only replace stage's. The stage parameter keeps its address:
-# this renames it in state, nothing is destroyed or recreated.
+# Maps an un-keyed stage parameter in state to its "stage" key: the parameter keeps
+# its address and is renamed in state, nothing is destroyed or recreated.
 moved {
   from = aws_ssm_parameter.security_alert_email
   to   = aws_ssm_parameter.security_alert_email["stage"]
